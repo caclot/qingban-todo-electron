@@ -1,0 +1,36 @@
+:root {
+  --bg: #f4f5f7;
+  --panel: rgba(255, 255, 255, 0.66);
+  --panel-solid: #ffffff;
+  --border: rgba(17, 17, 17, 0.12);
+  --shadow: 0 18px 60px rgba(0, 0, 0, 0.18);
+  --text: rgba(17, 17, 17, 0.92);
+  --muted: rgba(17, 17, 17, 0.62);
+  --accent: #ff7a00;
+  --accent-weak: rgba(255, 122, 0, 0.14);
+  --input: rgba(17, 17, 17, 0.06);
+
+  --bdr: rgba(17, 17, 17, 0.12);
+  --bdr-strong: rgba(17, 17, 17, 0.25);
+  --bdr-subtle: rgba(17, 17, 17, 0.08);
+  --bdr-focus: rgba(17, 17, 17, 0.22);
+  --bdr-sparkle: rgba(17, 17, 17, 0.14);
+
+  --bg-btn: rgba(17, 17, 17, 0.06);
+  --bg-hover: rgba(17, 17, 17, 0.10);
+  --bg-hover-weak: rgba(17, 17, 17, 0.07);
+  --bg-active: rgba(17, 17, 17, 0.08);
+  --bg-drawer: rgba(17, 17, 17, 0.04);
+
+  --text-dim: rgba(17, 17, 17, 0.45);
+  --text-note: rgba(17, 17, 17, 0.55);
+  --switch-knob: rgba(17, 17, 17, 0.92);
+
+  --panel-bg: rgba(255, 255, 255, 0.85);
+  --modal-bg: rgba(255, 255, 255, 0.92);
+  --scrollbar-bg: rgba(17, 17, 17, 0.12);
+}
+
+body {
+  color: var(--text);
+}

@@ -1,0 +1,28 @@
+{
+  "listRootDir": "D:\\5_programmes\\qbtodo\\my_lists",
+  "currentListId": "收集箱",
+  "theme": "orange",
+  "glassEnabled": true,
+  "autoSaveMinutes": 10,
+  "window": {
+    "x": 1260,
+    "y": 32,
+    "width": 446,
+    "height": 431
+  },
+  "pinnedToDesktop": false,
+  "topmost": true,
+  "collapsed": false,
+  "animationEnabled": false,
+  "listOrder": [
+    "五六月",
+    "2",
+    "3",
+    "44",
+    "6",
+    "65"
+  ],
+  "shortcut": "Shift+Q",
+  "blurEnabled": true,
+  "opacity": 0.88
+}
