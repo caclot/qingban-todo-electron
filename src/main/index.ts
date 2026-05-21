@@ -1,7 +1,7 @@
 import path from 'path'
 import fs from 'fs/promises'
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Tray } from 'electron'
-import { ensureWritableDirOrFallback, getDefaultListRootDir, getSettingsFilePath, readSettings, writeSettings } from '@main/settings'
+import { ensureDirExists, ensureWritableDirOrFallback, getDefaultListRootDir, getSettingsFilePath, getUserDataDir, getUserThemesDir, readSettings, writeSettings } from '@main/settings'
 import {
   archiveListFile,
   createListFile,
@@ -21,7 +21,6 @@ let settings: AppSettings | null = null
 let usedFallbackDir = false
 let isQuitting = false
 let autoSaveTimer: NodeJS.Timeout | null = null
-let currentAnimationId = 0
 
 function registerGlobalShortcut(shortcut: string) {
   try {
@@ -50,66 +49,52 @@ function toggleWindow() {
   }
 }
 
-function animateWindowHeight(win: BrowserWindow, targetH: number, durationMs: number = 260): Promise<void> {
-  return new Promise((resolve) => {
-    const animId = ++currentAnimationId
-    const [x, y] = win.getPosition()
-    const [w, h] = win.getSize()
-    if (h === targetH) { resolve(); return }
-    const startMs = Date.now()
 
-    function tick() {
-      if (animId !== currentAnimationId) return
-      const elapsed = Date.now() - startMs
-      const t = Math.min(elapsed / durationMs, 1)
-      const ease = 1 - Math.pow(1 - t, 3)
-      const curH = Math.round(h + (targetH - h) * ease)
-      win.setBounds({ x, y, width: w, height: Math.max(curH, 68) }, false)
-      if (t < 1) {
-        setTimeout(tick, 10)
-      } else {
-        resolve()
-      }
-    }
-    tick()
-  })
+function getBuiltInThemesDir(): string {
+  return path.join(app.getAppPath(), 'themes')
 }
 
-function getBuildResourcesPath(): string {
-  return app.getAppPath()
-}
-
-function getThemesDir(): string {
-  return path.join(getBuildResourcesPath(), 'themes')
-}
-
-async function getThemeNames(): Promise<string[]> {
+async function scanThemeDir(dir: string): Promise<string[]> {
   try {
-    const entries = await fs.readdir(getThemesDir(), { withFileTypes: true })
+    const entries = await fs.readdir(dir, { withFileTypes: true })
     return entries
       .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.css'))
       .map((e) => e.name.slice(0, -4))
-      .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
   } catch {
     return []
   }
 }
 
+async function getThemeNames(): Promise<string[]> {
+  const builtIn = await scanThemeDir(getBuiltInThemesDir())
+  const userDir = getUserThemesDir()
+  const user = await scanThemeDir(userDir)
+  // user themes override built-in with same name; combine deduped
+  const userSet = new Set(user)
+  const merged = [...user, ...builtIn.filter((n) => !userSet.has(n))]
+  return merged.sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
+}
+
 async function getThemeCss(theme: string): Promise<string> {
   const safe = theme.replace(/[\\/]/g, '')
-  const filePath = path.join(getThemesDir(), `${safe}.css`)
-  return fs.readFile(filePath, 'utf-8')
+  // user themes take priority
+  const userPath = path.join(getUserThemesDir(), `${safe}.css`)
+  try {
+    return await fs.readFile(userPath, 'utf-8')
+  } catch {}
+  const builtInPath = path.join(getBuiltInThemesDir(), `${safe}.css`)
+  return fs.readFile(builtInPath, 'utf-8')
 }
 
 function getWindowIcon(): ReturnType<typeof nativeImage.createFromPath> | undefined {
-  const iconPath = path.join(getBuildResourcesPath(), 'src', 'icon', 'icon.png')
+  const iconPath = path.join(app.getAppPath(), 'src', 'icon', 'icon.png')
   const img = nativeImage.createFromPath(iconPath)
   if (img.isEmpty()) return undefined
   return img
 }
 
 function getTrayIcon(): ReturnType<typeof nativeImage.createFromPath> | undefined {
-  const iconPath = path.join(getBuildResourcesPath(), 'src', 'icon', 'tray-icon.png')
+  const iconPath = path.join(app.getAppPath(), 'src', 'icon', 'tray-icon.png')
   const img = nativeImage.createFromPath(iconPath)
   if (img.isEmpty()) return undefined
   return img
@@ -117,6 +102,8 @@ function getTrayIcon(): ReturnType<typeof nativeImage.createFromPath> | undefine
 
 async function ensureSettingsLoaded(): Promise<void> {
   if (settings) return
+  // ensure user-data directories exist
+  await ensureDirExists(getUserThemesDir())
   const wanted = getDefaultListRootDir()
   const resolved = await ensureWritableDirOrFallback(wanted)
   usedFallbackDir = resolved.usedFallback
@@ -456,29 +443,54 @@ function registerIpc(): void {
     await saveNow()
   })
 
+  function animateCollapse(
+    win: BrowserWindow,
+    w: number,
+    fromH: number,
+    targetH: number,
+    durationMs: number = 200
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      if (fromH === targetH) { resolve(); return }
+      const startMs = Date.now()
+      const tick = () => {
+        const elapsed = Date.now() - startMs
+        const t = Math.min(elapsed / durationMs, 1)
+        const ease = 1 - Math.pow(1 - t, 3)
+        const curH = Math.round(fromH + (targetH - fromH) * ease)
+        win.setContentSize(w, curH)
+        if (t < 1) setTimeout(tick, 10)
+        else resolve()
+      }
+      tick()
+    })
+  }
+
   ipcMain.handle('qb:set-collapsed', async (_e, collapsed: boolean) => {
     await ensureSettingsLoaded()
-    settings!.collapsed = collapsed
-    await writeSettings(settings!)
     if (!mainWindow) return
+    const w = settings!.window.width
+    const normalH = settings!.window.height
     if (collapsed) {
-      const [, h] = mainWindow.getSize()
-      ;(mainWindow as any).__preCollapseHeight = h
-      mainWindow.setMinimumSize(300, 68)
+      // 先标记再改尺寸，屏蔽 resize 事件保存中间值
+      settings!.collapsed = true
+      await writeSettings(settings!)
+      mainWindow.setMinimumSize(300, 42)
       if (settings!.animationEnabled) {
-        animateWindowHeight(mainWindow, 68)
+        await animateCollapse(mainWindow, w, normalH, 42)
       } else {
-        mainWindow.setSize(mainWindow.getSize()[0], 68, false)
+        mainWindow.setContentSize(w, 42)
       }
     } else {
-      const pre = (mainWindow as any).__preCollapseHeight as number | undefined
-      const targetH = pre && pre > 200 ? pre : settings!.window.height
       mainWindow.setMinimumSize(400, 300)
       if (settings!.animationEnabled) {
-        animateWindowHeight(mainWindow, targetH)
+        await animateCollapse(mainWindow, w, 42, normalH)
       } else {
-        mainWindow.setSize(mainWindow.getSize()[0], targetH, false)
+        mainWindow.setContentSize(w, normalH)
       }
+      // 展开完成后再标记，让 resize 正常记录尺寸
+      settings!.collapsed = false
+      await writeSettings(settings!)
     }
   })
 
@@ -513,17 +525,17 @@ function registerIpc(): void {
     if (result.canceled || result.filePaths.length === 0) return settings!.listRootDir
     const newDir = result.filePaths[0]
     const resolved = await ensureWritableDirOrFallback(newDir)
-    const oldSettingsFile = getSettingsFilePath(settings!.listRootDir)
+    const oldSettingsFile = getSettingsFilePath()
     try {
-      const raw = await fs.readFile(oldSettingsFile, 'utf-8')
-      const newSettingsFile = getSettingsFilePath(resolved.dirPath)
-      await fs.mkdir(path.dirname(newSettingsFile), { recursive: true })
-      await fs.writeFile(newSettingsFile, raw, 'utf-8')
+      if (await fs.stat(oldSettingsFile).then(() => true).catch(() => false)) {
+        const raw = await fs.readFile(oldSettingsFile, 'utf-8')
+        const newSettingsFile = getSettingsFilePath()
+        await fs.writeFile(newSettingsFile, raw, 'utf-8')
+      }
     } catch {}
     settings!.listRootDir = resolved.dirPath
     usedFallbackDir = resolved.usedFallback
     await writeSettings(settings!)
-    try { await fs.rm(oldSettingsFile) } catch {}
     mainWindow?.webContents.send('qb:lists-changed')
     return resolved.dirPath
   })
@@ -557,8 +569,8 @@ app.whenReady().then(async () => {
     mainWindow.setMovable(!settings.pinnedToDesktop)
     mainWindow.setSkipTaskbar(settings.pinnedToDesktop)
     if (settings.collapsed) {
-      mainWindow.setMinimumSize(300, 68)
-      mainWindow.setSize(settings.window.width, 68, false)
+      mainWindow.setMinimumSize(300, 42)
+      mainWindow.setContentSize(settings.window.width, 42)
     }
   }
   ensureTray()

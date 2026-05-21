@@ -4,4 +4,5 @@ release/
 dist/
 build/icon.png
 build/icon.ico
+user-data/
 *.log

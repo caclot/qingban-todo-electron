@@ -1,7 +1,7 @@
 {
   "name": "qbtodo",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.0.0",
   "productName": "轻办",
   "description": "轻量多清单待办管理软件",
   "main": "out/main/index.js",

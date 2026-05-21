@@ -286,6 +286,8 @@ export function App() {
   async function toggleCollapsed() {
     if (!settings) return
     const next = !settings.collapsed
+    // 先改窗口尺寸，再改 React 状态，避免 UI 在旧尺寸的窗口中闪现
+    await window.qbtodo.setCollapsed(next)
     if (!next) {
       setDrawerOpen(false)
       setSettingsOpen(false)
@@ -294,7 +296,6 @@ export function App() {
       setAddingInline(false)
     }
     setSettings({ ...settings, collapsed: next })
-    await window.qbtodo.setCollapsed(next)
   }
 
   async function toggleTopmost() {
@@ -334,12 +335,13 @@ export function App() {
     await window.qbtodo.setAnimationEnabled(next)
   }
 
-  async function changeListRootDir() {
-    const newDir = await window.qbtodo.pickListRootDir()
-    if (settings && newDir !== settings.listRootDir) {
-      setSettings({ ...settings, listRootDir: newDir })
-    }
-  }
+  // 清单目录固定位于安装目录下 user-data/，不再开放修改入口
+  // async function changeListRootDir() {
+  //   const newDir = await window.qbtodo.pickListRootDir()
+  //   if (settings && newDir !== settings.listRootDir) {
+  //     setSettings({ ...settings, listRootDir: newDir })
+  //   }
+  // }
 
   async function bindShortcut() {
     setShortcutCapture({
@@ -567,17 +569,14 @@ export function App() {
                     <IconMenu size={16} />
                   </div>
                 </div>
-                <div
-                  className="panel-row"
-                  onClick={changeListRootDir}
-                >
+                <div className="panel-row">
                   <div style={{ flex: 1, overflow: 'hidden' }}>
                     <div className="panel-label">清单目录</div>
-                    <div className="panel-sub">{settings.listRootDir}</div>
+                    <div className="panel-sub" style={{ wordBreak: 'break-all' }}>{settings.listRootDir}</div>
                   </div>
-                  <div className="btn" style={{ width: 34, height: 30, flexShrink: 0 }}>
+                  {/* <div className="btn" style={{ width: 34, height: 30, flexShrink: 0 }} onClick={changeListRootDir}>
                      <IconEdit size={16} />
-                  </div>
+                  </div> */}
                 </div>
                 {settings.usedFallbackDir ? (
                   <div className="panel-sub" style={{ padding: '0 8px 4px 8px' }}>

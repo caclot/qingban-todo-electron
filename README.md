@@ -23,9 +23,37 @@
 
 没有登录、没有云同步、没有加载动画，**数据就是本地 Markdown 文件**。
 
-`Alt+Q` 秒开，打几个字回车添加待办，做完勾掉。不用时缩成一条 68px 的任务栏挂在桌面。用 Markdown 而非私有数据库做存储——任意文本编辑器都能打开你的待办清单，迁移到其他工具零成本。
+`Alt+Q` 秒开，打几个字回车添加待办，做完勾掉。不用时缩成一条 42px 的任务栏挂在桌面。用 Markdown 而非私有数据库做存储——任意文本编辑器都能打开你的待办清单，迁移到其他工具零成本。
 
 适合习惯快捷键、追求简洁的电脑用户随手记录待办和临时想法。
+
+## 快速开始
+
+对于普通用户，在release中下载最新版本即可。
+
+对于开发者：
+
+```bash
+# 克隆
+git clone https://github.com/<your-username>/qbtodo.git
+cd qbtodo
+
+# 安装依赖
+npm install
+
+# 开发模式（热重载）
+npm run dev
+```
+
+开发测试通过后，打包发布为安装包
+
+```bash
+# 构建
+npm run build
+
+# 打包为安装程序（NSIS，输出到 release/）
+npm run dist
+```
 
 ## 功能
 
@@ -49,7 +77,7 @@
 - **无边框 + 毛玻璃** — 自定义标题栏，半透明模糊背景，CSS 变量控制
 - **全局快捷键** — 默认 `Alt+Q` 全局唤起/隐藏，焦点在窗口内时再按一次即隐藏
 - **快捷键录制** — 设置面板中直接按下组合键录制，无需记忆格式
-- **折叠模式** — 点击标题栏右侧的待办计数 chip，窗口缩至 68px 高，点击再次展开
+- **折叠模式** — 点击标题栏右侧的待办计数 chip，窗口缩至 42px 高，点击再次展开
 - **折叠动画** — 260ms easeOutCubic 高度过渡，可在设置中开关
 - **置顶** — 保持在最前，其他窗口之上
 - **固定到桌面** — 锁定窗口位置、从任务栏隐藏，变身桌面小组件；与置顶互斥
@@ -71,7 +99,7 @@
 
 - **自动保存** — 每 `autoSaveMinutes` 分钟自动将当前清单和配置写入磁盘
 - **手动保存** — 设置面板点击"立即保存"
-- **自定义存储路径** — 设置面板底部可更换清单目录，设置文件自动迁移
+- **便携数据** — 所有数据在 `user-data/` 目录，复制即迁移
 
 ## 技术栈
 
@@ -112,13 +140,15 @@ qbtodo/
 │               ├── App.tsx  #   全部 UI（清单、设置、主题、弹窗、拖拽）
 │               ├── base.css #   CSS 变量 + 全量组件样式
 │               └── icons.tsx#   8 个内联 SVG 图标组件
-├── themes/                  # 主题文件
+├── themes/                  # 内置主题（user-data/themes/ 中的用户主题优先）
 │   ├── orange.css
 │   ├── light.css
 │   └── klein.css
 ├── src/icon/                # 应用图标
 │   ├── icon.png
 │   └── icon.ico
+├── docs/
+│   └── CHANGELOG.md          # 更新日志
 ├── build/                   # electron-builder 构建资源
 ├── scripts/
 │   └── gen-icons.mjs        # PNG → ICO 图标生成脚本
@@ -184,20 +214,27 @@ qbtodo/
 
 - 所有读写走 **原子写入**（先写 `.tmp`，再 `rename` 覆盖），防止写入一半崩溃导致文件损坏
 - 保存前自动创建目录，首次使用自动生成"收集箱"清单
-- 目标目录不可写时，自动 fallback 到 `文档/qbtodo/my_lists/`
+- 目标目录不可写时，自动 fallback 到 `文档/qbtodo/user-data/my_lists/`
 
 ## 数据存储
 
 ### 目录结构
 
+所有用户数据集中于安装目录下的 `user-data/` 文件夹，换电脑只需复制这一个文件夹：
+
 ```
-my_lists/                   # 清单根目录（可自定义）
-├── 收集箱.md                # 每个清单 = 一个 Markdown 文件
-├── 工作.md
-├── 个人.md
-├── _archive/               # 归档子目录
-│   └── 已完成.md
-└── settings.json           # 应用配置（与 my_lists 同级）
+安装目录/
+├── 轻办.exe
+├── user-data/               # 用户数据（便携，复制即迁移）
+│   ├── themes/              # 自定义主题（.css 文件放这里即识别）
+│   ├── my_lists/            # 清单根目录
+│   │   ├── 收集箱.md         #   每个清单 = 一个 Markdown 文件
+│   │   ├── 工作.md
+│   │   └── _archive/        #   归档子目录
+│   │       └── 已完成.md
+│   └── settings.json        # 应用配置
+└── resources/
+    └── app.asar             # 内置主题（兜底，用户主题优先）
 ```
 
 ### Markdown 格式
@@ -222,9 +259,11 @@ my_lists/                   # 清单根目录（可自定义）
 
 ### settings.json
 
+位于 `user-data/settings.json`：
+
 ```json
 {
-  "listRootDir": "C:\\Users\\...\\my_lists",
+  "listRootDir": "C:\\...\\轻办\\user-data\\my_lists",
   "currentListId": "收集箱",
   "theme": "orange",
   "glassEnabled": true,
@@ -244,27 +283,7 @@ my_lists/                   # 清单根目录（可自定义）
 }
 ```
 
-Windows 下默认存储路径在安装目录的 `my_lists/`。启动时若该目录不可写（如装在 `Program Files`），自动切换到 `文档/qbtodo/my_lists/`。
-
-## 快速开始
-
-```bash
-# 克隆
-git clone https://github.com/<your-username>/qbtodo.git
-cd qbtodo
-
-# 安装依赖
-npm install
-
-# 开发模式（热重载）
-npm run dev
-
-# 构建
-npm run build
-
-# 打包为安装程序（NSIS，输出到 release/）
-npm run dist
-```
+`user-data/` 始终位于安装目录下。若安装目录不可写（如装在 `Program Files`），自动切换到 `文档/qbtodo/user-data/`。
 
 ## 常见问题
 
@@ -277,13 +296,13 @@ npm run dist
 <details>
 <summary><strong>如何备份数据？</strong></summary>
 
-复制 `my_lists/` 目录和同级 `settings.json` 即可。所有数据都是明文，可以直接用文本编辑器打开验证。
+复制 `user-data/` 目录即可。所有数据都是明文，可以直接用文本编辑器打开验证。
 </details>
 
 <details>
 <summary><strong>迁移到新电脑？</strong></summary>
 
-安装应用后，把旧电脑的 `my_lists/` 和 `settings.json` 放到新电脑的设置面板里显示的目录路径即可（或通过设置面板更换目录指向你拷过来的位置）。
+安装应用后，直接把旧电脑安装目录下的 `user-data/` 文件夹复制到新电脑安装目录覆盖即可。清单、主题、设置全部保留。
 </details>
 
 <details>
@@ -317,15 +336,19 @@ Electron 内嵌完整的 Chromium 浏览器内核（~150 MB 压缩后约 50 MB�
 
 ## 更新日志
 
+完整更新记录见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
+
+### 2.0.0
+
+- **数据存储重构**：所有数据集中到 `user-data/` 目录，复制即迁移
+- **主题双路径**：`user-data/themes/` 用户主题 + 内置主题兜底
+- **折叠 bug 修复**：修复折叠后窗口尺寸漂变（DWM resize 竞态）
+- **清单目录固定**：移除手动修改入口，始终位于安装目录
+- **打包修复**：修复打包后内置主题找不到的问题
+
 ### 0.1.0
 
 - 首个发布版本
-- 多清单管理、任务 CRUD、拖拽排序
-- 全局快捷键、折叠模式、折叠动画
-- 三套内置主题、毛玻璃效果
-- 置顶、固定到桌面、系统托盘
-- 归档/恢复、回收站删除
-- 自定义存储路径、自动保存
 
 ## 许可证
 
